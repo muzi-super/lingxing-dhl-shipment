@@ -4,3 +4,4 @@ logs/
 __pycache__/
 *.pyc
 *.log
+DHL_订单系统设计文档.md
