@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 *.log
 DHL_订单系统设计文档.md
+test_api
+test_main.http
