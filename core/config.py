@@ -17,8 +17,8 @@ class Settings(BaseSettings):
                                       extra="ignore", )
 
     # 应用配置
-    APP_NAME: str = "松晨科技 · 多平台订单履约系统"
-    APP_DESCRIPTION: str = "松晨科技 · 多平台订单履约系统-后端API"
+    APP_NAME: str = "**** · 多平台订单履约系统"
+    APP_DESCRIPTION: str = "**** · 多平台订单履约系统-后端API"
     APP_VERSION: str = "0.0.1-beta"
 
     # 数据库配置
