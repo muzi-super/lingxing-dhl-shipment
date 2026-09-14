@@ -1,0 +1,34 @@
+from typing import Optional
+from datetime import datetime
+from pydantic import BaseModel, Field
+
+
+class SystemUser(BaseModel):
+    code: int = Field(default=200, description="状态码")
+    id: int = Field(description="用户ID")
+    user: str = Field(description="用户名称")
+    passwd: str = Field(default="**********", description="密码")
+
+
+class UpdateSystemUser(BaseModel):
+    user_id: Optional[int] = Field(default=None, description="用户ID")
+    passwd: str = Field(description="密码")
+
+
+class SystemUserFilter(BaseModel):
+    username: Optional[str] = Field(default=None, description="用户名称")
+    page: int = Field(default=1, description="页码")
+    page_size: int = Field(default=10, description="每页数量")
+
+
+class SystemUserItem(BaseModel):
+    id: int = Field(description="用户ID")
+    username: str = Field(description="用户名称")
+    created_at: Optional[datetime] = Field(default=None, description="创建时间")
+    updated_at: Optional[datetime] = Field(default=None, description="更新时间")
+
+
+class SystemUserList(BaseModel):
+    code: int = Field(default=200, description="状态码")
+    total: int = Field(description="用户总数")
+    data: list[SystemUserItem] = Field(description="用户列表")
