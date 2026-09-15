@@ -1,6 +1,6 @@
 RECEIVER_ID = {
-    "DE-La Borsetta-OTTO": "deu",
-    "DE-FOKLEE-OTTO": "deu"
+    "DE-La Borsetta-OTTO": "Lager_Neuss",
+    "DE-FOKLEE-OTTO": "Lager_Neuss_FK"
 }
 
 COUNTRY_ID = {
