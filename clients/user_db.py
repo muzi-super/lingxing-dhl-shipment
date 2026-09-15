@@ -20,12 +20,6 @@ FROM users
 WHERE id = :id AND is_delete = 0
 """
 
-SELECT_USER_LIST_SQL = """
-SELECT id, username, created_at, updated_at
-FROM users
-WHERE is_delete = 0
-"""
-
 
 class UserDB:
     def __init__(self):
@@ -38,7 +32,7 @@ class UserDB:
 
     def _httpx_client(self, loop: bool = False):
         """按 loop 选择 HTTPX 客户端：定时任务(worker loop)用独立客户端，实时请求(主 loop)用全局客户端。"""
-        return worker_loop.worker_httpx_client if loop else self.httpx_client
+        return worker_loop.http_client if loop else self.httpx_client
 
     async def update_user(self, user_id: int, passwd: str, loop: bool = False) -> int:
         """更新用户密码"""
@@ -75,11 +69,14 @@ class UserDB:
         offset = (page - 1) * page_size
 
         list_sql = (
-            "SELECT id, username, created_at, updated_at "
-            "FROM users "
-            "WHERE is_delete = 0 "
+            "SELECT u.id, u.username, u.passwd,"
+            "GROUP_CONCAT(up.permission_key SEPARATOR ',') AS permission_keys,"
+            "u.created_at, u.updated_at "
+            "FROM users u LEFT JOIN user_permissions up ON u.id = up.user_id "
+            "WHERE u.is_delete = 0 "
             f"{where_clause} "
-            "ORDER BY id DESC "
+            "GROUP BY u.id, u.username, u.passwd, u.created_at, u.updated_at "
+            "ORDER BY u.id DESC "
             "LIMIT :limit OFFSET :offset"
         )
 

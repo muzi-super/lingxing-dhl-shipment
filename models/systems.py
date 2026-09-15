@@ -24,6 +24,7 @@ class SystemUserFilter(BaseModel):
 class SystemUserItem(BaseModel):
     id: int = Field(description="用户ID")
     username: str = Field(description="用户名称")
+    permission_keys: Optional[list] = Field(default=[], description="权限键列表")
     created_at: Optional[datetime] = Field(default=None, description="创建时间")
     updated_at: Optional[datetime] = Field(default=None, description="更新时间")
 

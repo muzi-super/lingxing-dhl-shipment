@@ -76,6 +76,12 @@ async def update_system_user(user_data: UpdateSystemUser,
 async def get_system_user_list(user_filter: Annotated[SystemUserFilter, Body(description="系统用户过滤参数")]):
     logger.info(f"获取系统用户列表: {user_filter}")
 
+    response_data = []
+
     result, total = await user_db.get_user_list(user_filter.model_dump())
 
-    return {"code": 200, "total": total, "data": result}
+    for item in result:
+        item["permission_keys"] = item["permission_keys"].split(",")
+        response_data.append(item)
+
+    return {"code": 200, "total": total, "data": response_data}

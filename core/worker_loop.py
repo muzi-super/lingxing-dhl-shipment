@@ -22,8 +22,8 @@ class WorkerLoop:
     def __init__(self):
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run, daemon=True)
-        self.worker_db = DBClient()          # 独立 DB 连接池，仅常驻 loop 内使用
-        self.http_client = _build_client()   # 独立 HTTP 客户端，仅常驻 loop 内使用
+        self.worker_db = DBClient()  # 独立 DB 连接池，仅常驻 loop 内使用
+        self.http_client = _build_client()  # 独立 HTTP 客户端，仅常驻 loop 内使用
 
     def _run(self):
         asyncio.set_event_loop(self._loop)
@@ -92,4 +92,3 @@ class WorkerLoop:
 
 
 worker_loop = WorkerLoop()
-
