@@ -62,7 +62,7 @@ CREATE TABLE `ship_orders` (
   `pkg_weight_value` decimal(10,3) DEFAULT NULL COMMENT '重量值 g',
   `raw_json` json DEFAULT NULL COMMENT '订单原始报文(领星返回,应用层写入)',
   `error_message` text COMMENT '退货处理失败时的报错信息, 供前端展示(S04 重试中/S09 终态时显示)',
-  `created_by` varchar(64) DEFAULT NULL COMMENT '更新用户',
+  `created_by` varchar(64) DEFAULT NULL COMMENT '创建用户',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_by` varchar(64) DEFAULT NULL COMMENT '更新用户',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
