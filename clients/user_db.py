@@ -64,19 +64,19 @@ class UserDB:
         total = int(count_row["total"]) if count_row else 0
 
         # 2) 分页列表
-        page = int(user_filter.get("page", 1))
+        page = int(user_filter.get("page_no", 1))
         page_size = int(user_filter.get("page_size", 10))
         offset = (page - 1) * page_size
 
         list_sql = (
-            "SELECT u.id, u.username, u.passwd,"
+            "SELECT u.id, u.username,"
             "GROUP_CONCAT(up.permission_key SEPARATOR ',') AS permission_keys,"
             "u.created_at, u.updated_at "
             "FROM users u LEFT JOIN user_permissions up ON u.id = up.user_id "
             "WHERE u.is_delete = 0 "
             f"{where_clause} "
             "GROUP BY u.id, u.username, u.passwd, u.created_at, u.updated_at "
-            "ORDER BY u.id DESC "
+            "ORDER BY u.id ASC "
             "LIMIT :limit OFFSET :offset"
         )
 
