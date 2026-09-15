@@ -25,17 +25,20 @@
 
 ## 技术栈
 
-- **后端框架**：FastAPI + Pydantic
-- **异步支持**：asyncio + asyncpg
-- **数据库**：PostgreSQL (asyncpg 异步驱动)
-- **认证**：JWT (Python-JWT)
-- **任务调度**：APScheduler
-- **HTTP 客户端**：httpx (异步)
-- **日志**：logging
+| 类别 | 技术选型 |
+|------|----------|
+| 后端框架 | FastAPI + Pydantic |
+| 异步支持 | asyncio + asyncpg |
+| 数据库 | PostgreSQL (asyncpg 异步驱动) |
+| 认证 | JWT (Python-JWT) |
+| 任务调度 | APScheduler |
+| HTTP 客户端 | httpx (异步) |
+| 日志 | logging |
 
 ## 项目结构
 
 ```
+order-fulfillment-api/
 ├── main.py                    # 应用入口
 ├── core/                      # 核心模块
 │   ├── config.py             # 配置管理 (Settings)
@@ -83,17 +86,20 @@
 ## API 接口
 
 ### 认证模块
+
 | 接口 | 方法 | 说明 |
 |------|------|------|
 | `/auth/login` | POST | 用户登录 |
 | `/auth/refresh` | POST | 刷新 Token |
 
 ### 订单模块
+
 | 接口 | 方法 | 说明 | 权限 |
 |------|------|------|------|
 | `/orders/list` | POST | 查询订单列表 | `order:view` |
 
 ### 退货标签模块
+
 | 接口 | 方法 | 说明 | 权限 |
 |------|------|------|------|
 | `/{order_id}/return` | POST | 创建单个退货单 | `return:create` |
@@ -102,6 +108,7 @@
 | `/download/batch` | POST | 批量下载退货单 | `qr:download` |
 
 ### 系统用户模块
+
 | 接口 | 方法 | 说明 | 权限 |
 |------|------|------|------|
 | `/system/user` | GET | 获取用户信息 | `system:setting` |
@@ -166,6 +173,12 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 - `capacity`：桶容量
 - `key`：限制分组标识
 
+不同接口的速率限制配置：
+- DHL Token 获取：`rate=1, capacity=1`
+- 凌兴 Token 获取：`rate=1, capacity=1`
+- DHL 退货单创建：`rate=4, capacity=2`
+- 凌兴订单同步：`rate=5, capacity=5`
+
 ### 2. Token 管理
 
 使用 `TokenStore` 类统一管理各平台 Access Token：
@@ -181,6 +194,8 @@ token_store.set("dhl", access_token="xxx", expires_at=1234567890)
 is_expired = token_store.is_expired("dhl")
 ```
 
+SDK 内部实现了自动 Token 刷新机制，当 Token 即将过期时会自动调用更新接口。
+
 ### 3. 异步任务调度
 
 使用 `WorkerLoop` 管理异步任务生命周期：
@@ -192,6 +207,8 @@ worker.submit(async_function())
 worker.stop()
 ```
 
+WorkerLoop 在启动时自动初始化数据库连接池，确保异步任务能够高效执行数据库操作。
+
 ### 4. 定时任务
 
 支持 Cron 表达式的定时任务配置：
@@ -200,6 +217,33 @@ worker.stop()
 scheduler = CronScheduler()  # 默认使用 Asia/Shanghai 时区
 scheduler.add("0 2 * * *", sync_orders)  # 每天凌晨 2 点执行
 scheduler.start()
+```
+
+定时任务默认使用中国时区（Asia/Shanghai），避免时间差导致的业务问题。
+
+### 5. 数据库操作
+
+项目提供 `DBClient` 封装，简化异步数据库操作：
+
+```python
+# 查询多条记录
+result = await db.query("SELECT * FROM orders WHERE id > :id", {"id": 0})
+
+# 查询单条记录
+record = await db.query_one("SELECT * FROM orders WHERE id = :id", {"id": order_id})
+
+# 执行增删改
+affected = await db.execute("UPDATE orders SET status = :status WHERE id = :id", 
+                           {"status": "completed", "id": order_id})
+```
+
+### 6. 批量下载
+
+支持将多个退货标签打包为 ZIP 文件下载：
+
+```python
+# 将 base64 编码的文件打包为 ZIP
+zip_bytes = await create_zip(base64_files, file_names)
 ```
 
 ## 许可证
