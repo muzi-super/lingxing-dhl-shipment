@@ -409,7 +409,7 @@ onMounted(fetchOrders)
             @change="handleSearch"
         />
         <el-button type="primary" @click="handleSearch">查询</el-button>
-        <el-button @click="handleReset">重置</el-button>
+        <el-button type="danger" @click="handleReset">重置</el-button>
       </div>
 
       <!--      <div class="toolbar_divider"/>-->
@@ -435,18 +435,20 @@ onMounted(fetchOrders)
         </el-tooltip>
         <el-tooltip :disabled="labelState.enabled.value" :content="labelState.message.value" placement="top">
           <el-button v-if="hasPerm('label:download')"
+                     type="primary"
                      :loading="batchLoadingL"
                      :disabled="!labelState.enabled.value"
                      @click="batchLabel">
-            批量面单
+            批量下载发货面单
           </el-button>
         </el-tooltip>
         <el-tooltip :disabled="qrState.enabled.value" :content="qrState.message.value" placement="top">
           <el-button v-if="hasPerm('qr:download')"
+                     type="primary"
                      :loading="batchLoadingQ"
                      :disabled="!qrState.enabled.value"
                      @click="batchQr">
-            批量退货附件
+            批量下载退货附件
           </el-button>
         </el-tooltip>
         <span class="selected_tip">已选 {{ selectedIds.length }} 条</span>
@@ -524,6 +526,7 @@ onMounted(fetchOrders)
               </el-tooltip>
               <el-tooltip :disabled="canLabel(row)" content="仅「已获取面单/获取退货单/已获取退货单/完成」状态的订单可下载发货面单" placement="top">
                 <el-button v-if="hasPerm('label:download')"
+                           type="primary"
                            size="small"
                            :disabled="!canLabel(row)"
                            @click="downloadLabel(row)">下载发货面单
@@ -531,6 +534,7 @@ onMounted(fetchOrders)
               </el-tooltip>
               <el-tooltip :disabled="canQr(row)" content="仅「已获取退货单/完成」状态的订单可下载退货附件" placement="top">
                 <el-button v-if="hasPerm('qr:download')"
+                           type="primary"
                            size="small"
                            :disabled="!canQr(row)"
                            @click="downloadQr(row)">

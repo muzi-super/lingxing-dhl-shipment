@@ -1,4 +1,13 @@
+/* ============================================================================
+ * 全局样式
+ * 说明：
+ *   1. 上半部分是 Vite 模板自带的全局基础样式（保留，不影响业务）。
+ *   2. 下半部分（"主题色系"起）是毛玻璃主题，所有颜色/模糊参数统一走 CSS 变量，
+ *      调主题只需改 :root 里的变量，无需逐条硬编码。
+ * ==========================================================================*/
+
 :root {
+    /* ---------- Vite 模板基础变量（保留） ---------- */
     --text: #6b6375;
     --text-h: #08060d;
     --bg: #fff;
@@ -14,8 +23,27 @@
     --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
     --mono: ui-monospace, Consolas, monospace;
 
+    /* ---------- 毛玻璃主题色系（统一在这里改主题） ----------
+     * 渐变背景两端色：--bg-grad-start(左上) / --bg-grad-end(右下)，白→白 = 纯净背景
+     * 玻璃层底色：--glass-* 系列，rgb 分量保持一致，只调 alpha 区分浓淡
+     * 描边：--glass-border 用于输入框/复选框边框
+     * 模糊：--glass-blur 统一控制所有浮层的模糊强度（改一处全站生效）
+     * 行悬停蓝：--row-hover-bg 表格行悬停/固定列悬停/选中高亮统一用这个蓝色
+     */
+    --bg-grad-start: #ffffff;                          /* 页面渐变起始色：纯白 */
+    --bg-grad-end: #ffffff;                            /* 页面渐变结束色：纯白（白→白渐变） */
+    --glass-bg: 245, 248, 252;                         /* 玻璃层底色 rgb（近白，带极淡蓝） */
+    --glass-fixed: 255, 255, 255;                      /* 固定列底色 rgb（近白，稍深一点区分） */
+    --glass-white: 255, 255, 255;                      /* 纯白 rgb：半透明白底的统一来源 */
+    --glass-border: rgba(160, 175, 195, 0.45);         /* 输入框/复选框描边：淡灰蓝 */
+    --glass-shadow: 0 1px 12px 0 rgba(181, 178, 178, 0.35); /* 浮层阴影：调浅，白底不用太重 */
+    --glass-blur: 16px;                                /* 通用模糊半径（浮层用） */
+    --row-hover-bg: 219, 236, 255;                     /* 行悬停蓝色 rgb（浅蓝） */
+    --text-table-head: #4a4458;                        /* 表头文字：深灰 */
+    --line-table: rgba(0, 0, 0, 0.06);                 /* 表格分隔线：极淡灰 */
+
     font: 18px/145% var(--sans);
-    letter-spacing: 0.18px;
+    letter-spacing: 0;
     color-scheme: light dark;
     color: var(--text);
     background: var(--bg);
@@ -36,25 +64,28 @@
         --bg: #16171d;
         --border: #2e303a;
         --code-bg: #1f2028;
-        --accent: #c084fc;
-        --accent-bg: rgba(192, 132, 252, 0.15);
-        --accent-border: rgba(192, 132, 252, 0.5);
+        --accent: #9aa0f0;
+        --accent-bg: rgba(154, 160, 240, 0.15);
+        --accent-border: rgba(154, 160, 240, 0.5);
         --social-bg: rgba(47, 48, 58, 0.5);
         --shadow: rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-    }
-
-    #social .button-icon {
-        filter: invert(1) brightness(2);
     }
 }
 
 html, body {
     margin: 0;
+    /*
+     * 页面背景 = 毛玻璃的"背景源"。
+     * backdrop-filter 会模糊"元素背后"的内容，背后是纯色就看不到效果，
+     * 所以必须铺渐变。135deg 是方向（左上→右下）；fixed 让背景不随滚动跳动。
+     */
+    background: linear-gradient(135deg, var(--bg-grad-start) 0%, var(--bg-grad-end) 100%) fixed;
+    min-height: 100vh;
 }
 
 h1,
 h2 {
-    font-family: var(--heading);
+    font-family: var(--heading), serif;
     font-weight: 500;
     color: var(--text-h);
 }
@@ -85,7 +116,7 @@ p {
 
 code,
 .counter {
-    font-family: var(--mono);
+    font-family: var(--mono), serif;
     display: inline-flex;
     border-radius: 4px;
     color: var(--text-h);
@@ -160,7 +191,6 @@ code {
     max-width: 100%;
     margin: 0;
     text-align: center;
-    /*border-inline: 0 solid var(--border);*/
     min-height: 100svh;
     display: flex;
     flex-direction: column;
@@ -294,4 +324,148 @@ code {
         right: 0;
         border-right-color: var(--border);
     }
+}
+
+/* ============================================================================
+ * 【第一部分】主题变量：所有玻璃/颜色/模糊参数集中定义，调主题只改这里
+ * ==========================================================================*/
+
+/* ============================================================================
+ * 【第二部分】毛玻璃效果 —— 按控件分类
+ * 目录：
+ *   1. 弹层（对话框/确认框/气泡/下拉/抽屉 + 遮罩）
+ *   2. 输入框（输入/文本域/选择框）
+ *   3. 表格（整体透明 + 斑马纹 + 固定列 + 复选框）
+ *   4. 菜单
+ *   5. 分页
+ * ==========================================================================*/
+
+/* --------------------------------------------------------------------------
+ * 1. 弹层类组件：对话框 / 确认框 / 气泡 / 下拉 / 抽屉
+ * ------------------------------------------------------------------------ */
+.el-dialog,
+.el-message-box,
+.el-popover__content,
+.el-dropdown-menu,
+.el-select-dropdown,
+.el-drawer {
+    /*
+     * background：半透明蓝白底。rgba(变量, alpha)
+     *   alpha 0.85 = 不透明度，范围 0~1：越小越透，越大越实。
+     *   弹窗要稍实（0.85），否则会透出下方遮罩显灰；玻璃面板后是什么色，它就带什么色。
+     * !important：必须压过 EP 组件自带纯白背景，否则 blur 没东西可透。
+     */
+    background: rgba(var(--glass-bg), 0.85) !important;
+    /*
+     * backdrop-filter：核心，模糊"元素背后"内容（不是模糊元素自己）。
+     *   blur(var(--glass-blur)) —— 模糊半径，走变量（见 :root --glass-blur）。
+     *   saturate(150%)          —— 饱和度 >100%，透出的颜色更鲜艳，玻璃感更强。
+     * -webkit- 前缀：Safari 必需，否则不生效。
+     */
+    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+/* 弹窗遮罩层：EP 默认黑色 50% 透明，玻璃弹窗会把黑色透出来显灰。
+   改白色 45% 透明，既压暗后方页面突出弹窗，又不给玻璃"染灰"。 */
+.el-overlay {
+    background-color: rgba(var(--glass-white), 0.45) !important;  /* 白色遮罩，0.45 控压暗程度 */
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 输入框：输入框 / 文本域 / 选择框（筛选栏、弹窗表单等全站通用）
+ *    半透明白底 + 淡蓝描边，替代 EP 默认纯白块。
+ *    注意：分页里的输入框在文件更靠后有更高优先级的全透明规则，不受此影响。
+ * ------------------------------------------------------------------------ */
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+    background: rgba(var(--glass-white), 0.4) !important;          /* 半透明白底：0.4 不透明度，透出玻璃又保可读 */
+    box-shadow: 0 0 0 1px var(--glass-border) inset !important;    /* 1px inset 模拟边框，替代默认灰描边 */
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 表格
+ * ------------------------------------------------------------------------ */
+
+/* 3.1 表格整体：背景全透明透出 layout_main 玻璃，颜色走 EP 的 CSS 变量 */
+.el-table {
+    --el-table-bg-color: transparent;                              /* 表格整体背景：全透明 */
+    --el-table-tr-bg-color: transparent;                           /* 每行背景：全透明 */
+    --el-table-header-bg-color: rgba(var(--glass-bg), 0.7);        /* 表头：近白半透明 */
+    --el-table-header-text-color: var(--text-table-head);          /* 表头文字：深灰保可读 */
+    --el-table-row-hover-bg-color: rgba(var(--row-hover-bg), 0.85); /* 悬停行：蓝色高亮 */
+    --el-table-current-row-bg-color: rgba(var(--row-hover-bg), 0.7); /* 选中/点击行：淡蓝高亮 */
+    --el-table-border-color: var(--line-table);                     /* 分隔线：极淡灰（不能用蓝，会花） */
+    background: transparent;                                       /* 兜底：强制背景透明 */
+}
+
+/* 3.2 斑马纹（仅开启 stripe 时生效）：隔行变色也半透明，避免实心色块 */
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+    background: rgba(var(--glass-white), 0.3);   /* 0.3 半透明，越小越透 */
+}
+
+/* 3.3 固定列（fixed left/right）：浮在滚动内容上，需高不透明底盖住下面滚过的字 */
+.el-table .el-table-fixed-column--left,
+.el-table .el-table-fixed-column--right {
+    background: rgba(var(--glass-fixed), 0.88) !important;  /* 近白高不透明底，alpha 0.8 避免偏白/穿透 */
+    backdrop-filter: blur(8px);                            /* 轻度 blur 兜底：即使极淡穿透，下字也是糊的 */
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* 3.4 固定列悬停：普通列悬停是蓝色，固定列同色跟随，保证整行观感一致。
+   .hover-row 是 EP 的 JS 动态悬停类，:hover 是原生 CSS，双保险。 */
+.el-table .el-table__row:hover .el-table-fixed-column--left,
+.el-table .el-table__row:hover .el-table-fixed-column--right,
+.el-table .el-table__row.hover-row .el-table-fixed-column--left,
+.el-table .el-table__row.hover-row .el-table-fixed-column--right {
+    background: rgba(var(--row-hover-bg), 0.9) !important; /* 悬停蓝色，0.9 高不透明遮住下字 */
+}
+
+/* 3.5 表格复选框：未选中用半透明白融入玻璃（选中后保持 EP 蓝色） */
+.el-table .el-checkbox__inner {
+    background-color: rgba(var(--glass-white), 0.5);   /* 未选中方块底：半透明白 */
+    border-color: var(--glass-border);                 /* 方块描边：淡蓝 */
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 菜单：透明背景，透出侧边栏玻璃
+ * ------------------------------------------------------------------------ */
+.el-menu {
+    background: transparent;   /* 菜单容器透明 */
+    border-right: none;        /* 去默认右边框，避免突兀实线 */
+}
+.el-menu-item:hover,
+.el-sub-menu__title:hover {
+    background: rgba(var(--row-hover-bg), 0.6);  /* 悬停项：淡蓝半透明高亮 */
+}
+.el-menu-item.is-active {
+    background: rgba(var(--row-hover-bg), 0.8);  /* 激活项：比悬停稍实，突出当前位置 */
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 分页条
+ * ------------------------------------------------------------------------ */
+
+/* 5.1 容器 + 内部元件透明化（页码/翻页按钮的白色默认底是"白条"来源） */
+.el-pagination {
+    background: transparent;                        /* 分页容器透明 */
+    --el-pagination-bg-color: transparent;          /* 分页整体背景变量 */
+    --el-pagination-button-bg-color: transparent;   /* 页码按钮背景变量 */
+}
+.el-pagination .el-pager li,
+.el-pagination button.btn-prev,
+.el-pagination button.btn-next {
+    background: transparent !important;   /* 页码数字 + 前后翻页按钮：全透明 */
+}
+
+/* 5.2 分页里的输入框/选择框：全透明底 + 淡蓝描边。
+   选择框在 EP 2.5+ 重构后是 .el-select__wrapper（旧版是 .el-input__wrapper），两个都写。 */
+.el-pagination .el-input__wrapper,
+.el-pagination .el-select__wrapper {
+    background: transparent !important;                          /* 输入框底全透明 */
+    box-shadow: 0 0 0 1px var(--glass-border) inset !important;  /* 淡蓝描边替代白底 */
+}
+.el-pagination .el-select__wrapper {
+    min-height: 24px;   /* 透明后补最小高度，避免视觉塌陷 */
 }

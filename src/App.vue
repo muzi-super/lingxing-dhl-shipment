@@ -47,61 +47,73 @@ const isLogin = computed(() => route.path === '/login')
 </template>
 
 <style scoped>
+/* ===== 布局骨架 =====
+ * 三个浮层块（侧边栏 / 顶栏 / 主区）共享：圆角 + 阴影 + overflow 裁剪 + 毛玻璃模糊。
+ * 颜色 / 阴影 / 模糊半径统一走 :root 变量（见 src/style.css），调主题只改变量。 */
+
 /* 最外层容器：只负责占满一屏，不承担间距职责 */
 .common-layout {
   width: 100%;
-  height: 100vh;
+  height: 100vh;      /* 100vh = 视口高度，占满一整屏 */
   margin: 0;
   padding: 0;
-  box-sizing: border-box;
+  box-sizing: border-box;  /* 让宽高计算含 border/padding，避免溢出 */
 }
 
 /* 整体布局容器：
    - width: 100% 必须保留，否则侧边栏 12% 没有参照、整体也撑不满
-   - padding + box-sizing: border-box：四周 3px 留白算在 100% 高度之内，不会撑出垂直滚动条
-   - gap：侧边栏与右侧区块之间的 3px 间距 */
+   - padding + box-sizing: border-box：四周留白算在 100% 高度内，不撑出垂直滚动条
+   - gap：侧边栏与右侧区块之间的间距 */
 .layout_container {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 6px;
-  gap: 6px 6px;
+  padding: 6px;        /* 四周留白，浮层不贴屏幕边 */
+  gap: 6px 6px;        /* 行间距 6px / 列间距 6px */
 }
 
-/* 右侧整体容器：控制标题栏与主内容区之间的 3px 间距 */
+/* 右侧整体容器：控制标题栏与主内容区之间的间距 */
 .layout_right {
   gap: 3px;
+}
+
+/* 三个浮层块共享的玻璃 + 圆角 + 阴影（抽公共规则，消除三处重复） */
+.layout_aside,
+.layout_header,
+.layout_main {
+  border-radius: 8px;           /* 圆角，让浮层更柔和 */
+  box-shadow: var(--glass-shadow); /* 阴影：变量，浮起感 */
+  overflow: hidden;             /* 裁剪内部内容，配合圆角不露角 */
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
 }
 
 /* 左侧边栏：占整体宽度的 12% */
 .layout_aside {
   text-align: center;
-  border-radius: 8px;
-  box-shadow: 0 1px 12px 0 rgba(181, 178, 178, 0.6);
-  width: 12%;
-  flex-shrink: 0;
-  overflow: hidden;
+  width: 12%;          /* 占整体宽度 12%，其余给右侧 */
+  flex-shrink: 0;      /* 禁止被压缩，保持 12% 宽度 */
+  /* 近白玻璃底：alpha 0.55，越小越透（透出白→白背景），越大越实 */
+  background: rgba(var(--glass-bg), 0.55);
 }
 
 /* 顶部标题栏：左右两端对齐（左侧面包屑、右侧用户信息） */
 .layout_header {
   display: flex;
-  border-radius: 6px;
-  box-shadow: 0 1px 12px 0 rgba(181, 178, 178, 0.6);
-  background: rgba(0, 166, 255, 0.44);
+  /* 顶栏用横向渐变（90deg 左→右），左端近白、右端更透，比侧边栏更轻 */
+  background: linear-gradient(90deg,
+      rgba(var(--glass-bg), 0.5),        /* 左端：近白半透明 */
+      rgba(var(--glass-white), 0.35));   /* 右端：纯白更透 */
   color: #000000;
   text-align: right;
-  height: 5%;
-  justify-content: space-between;
-  align-items: center;
-  overflow: hidden;
+  height: 5%;          /* 顶栏高度占 5% */
+  justify-content: space-between;  /* 左右两端对齐 */
+  align-items: center;             /* 垂直居中 */
 }
 
 /* 主内容区去掉默认内边距，让表格等组件贴边显示 */
 .layout_main {
-  border-radius: 8px;
-  box-shadow: 0 1px 12px 0 rgba(181, 178, 178, 0.6);
-  padding: 0;
-  overflow: hidden;
+  padding: 0;          /* 去默认 padding，表格贴边 */
+  background: rgba(var(--glass-bg), 0.5);  /* 近白玻璃底，alpha 0.5 */
 }
 </style>
