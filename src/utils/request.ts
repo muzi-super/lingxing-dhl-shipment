@@ -58,9 +58,18 @@ request.interceptors.response.use(
                 return request(config)
             } catch {
                 gotoLogin()
+                return Promise.reject(err)   // 换签失败：立即终止，避免进入下方分支重复处理
             }
         }
-        if (status === 401) clearTokens()
+
+        // 登录/刷新接口自身 401，或换签重试后仍 401：清令牌踢回登录，不再二次换签
+        if (status === 401) {
+            clearTokens()
+            if (isAuthApi || config._retry) {
+                gotoLogin()
+                return Promise.reject(err)
+            }
+        }
 
         // 统一解出后端错误信息：blob 响应下 err.response.data 是 Blob（内容为 JSON 字符串），
         // 直接 .detail 取不到，需要先读文本再 JSON.parse

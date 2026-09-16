@@ -4,6 +4,8 @@ import {useRoute, useRouter} from 'vue-router'
 import {ref, watch} from 'vue'
 import {clearTokens, getUsername} from '@/utils/token'
 import {resetRoutes, getTitleMap} from '@/router'
+import {hasPerm} from '@/utils/permission'
+import Profile from '@/views/settings/Profile.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,11 +26,18 @@ function updateCrumbs(path: string) {
 // URL 一变就重算面包屑
 watch(() => route.path, updateCrumbs, {immediate: true})
 
+const hasProfilePerm = hasPerm('settings:profile:view')
+
+const dialogVisible = ref(false)
+
 const handleCommand = (command: string) => {
   if (command === 'logout') {
     clearTokens()
     resetRoutes()
     router.replace('/login')
+  }
+  if (command === 'profile') {
+    dialogVisible.value = hasProfilePerm
   }
 }
 </script>
@@ -52,6 +61,10 @@ const handleCommand = (command: string) => {
       </el-icon>
       <template #dropdown>
         <el-dropdown-menu>
+          <el-dropdown-item v-if="hasProfilePerm" command="profile">
+            <span>修改密码</span>
+            <Profile v-model:dialogVisible="dialogVisible"/>
+          </el-dropdown-item>
           <el-dropdown-item command="logout">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>

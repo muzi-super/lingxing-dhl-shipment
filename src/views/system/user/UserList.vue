@@ -16,26 +16,60 @@ interface UserROW {
 }
 
 
-// ===== 列表数据 / 加载态 =====
+// ==================== 状态（数据） ====================
+// 列表
 const tableData = ref<UserROW[]>([])
 const loading = ref(false)
-const editLoading = ref(false)
 
-// ===== 筛选条件 =====
+// 筛选
 const filters = reactive({
   username: '',
 })
 
-// ===== 分页 =====
+// 分页
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 
+// 勾选
+const selectedRows = ref<UserROW[]>([])
+const selectedIds = ref<number[]>([])
+
+// 权限全集（来自 /system/permission/list）
+const allPermKeys = ref<string[]>([])
+
+// 当前登录用户（禁止对自己做删除/编辑）
+const currentUsername = getUsername()
+
+// 用户表单弹窗（编辑 / 新建共用）
+const dialogVisible = ref(false)
+const dialogType = ref<'edit' | 'add'>('add')
+const form = reactive({
+  id: 0,
+  username: '',
+  passwd: '',
+  permission_keys: [] as string[],
+})
+
+
+// ==================== 计算属性 ====================
+// 弹窗标题
+const dialogTitle = computed(() => (dialogType.value === 'edit' ? '编辑用户' : '新建用户'))
+
+// 弹窗内可添加的权限（全集 - 已选）
+const addablePerms = computed(() =>
+    allPermKeys.value.filter(k => !form.permission_keys.includes(k)))
+
+// 当前登录用户不允许被勾选（避免误删/误改自己）
+const selectable = (row: UserROW) => row.username !== currentUsername
+
+
+// ==================== 列表查询 ====================
 const fetchUsers = async () => {
   loading.value = true
   try {
     const res: any = await request.post('/system/user/list', {
-      page: currentPage.value,
+      page_no: currentPage.value,
       page_size: pageSize.value,
       username: filters.username || undefined,
     })
@@ -48,73 +82,17 @@ const fetchUsers = async () => {
   }
 }
 
-const handleDelete = async (row: UserROW) => {
+const fetchPermissions = async () => {
   try {
-    const res: any = await request.delete(`/system/user/${row.id}`)
-    ElMessage.success(res?.message || '删除成功')
+    const res: any = await request.get('/system/permission/list')
+    allPermKeys.value = res?.data ?? []
   } catch (e: any) {
-    ElMessage.error(typeof e === 'string' ? e : '删除用户失败')
-  } finally {
-    await fetchUsers()
-  }
-}
-
-// ===== 编辑用户 =====
-const editForm = reactive({
-  id: 0,
-  username: '',
-  password: '',
-  permission: [] as string[],
-})
-
-const handleEdit = (row: UserROW) => {
-  editForm.id = row.id
-  editForm.username = row.username
-  editForm.password = ''
-  editForm.permission = [...row.permission_keys]   // 拷贝，避免直接改动表格行数据
-  editLoading.value = true
-}
-
-// ===== 权限增删（弹窗内操作 editForm.permission，保存时随表单提交）=====
-// 还可以添加的 = 全集 - 已选
-const addablePerms = computed(() =>
-    allPermKeys.value.filter(k => !editForm.permission.includes(k)))
-
-const addPerm = (key: string) => {
-  if (!editForm.permission.includes(key)) editForm.permission.push(key)
-}
-
-const removePerm = (key: string) => {
-  editForm.permission = editForm.permission.filter(k => k !== key)
-}
-
-// ===== 权限全集（临时模拟数据，后续改为后端 /system/permission/list 拉取）=====
-const allPermKeys = ref<string[]>([
-  'system:admin',
-  'system:setting',
-  'system:user:add',
-  'system:user:update',
-  'system:user:delete',
-  'order:view',
-  'label:download',
-])
-
-const submitEdit = async () => {
-  const payload: any = {
-    user_id: editForm.id,
-    passwd: editForm.password,
-  }
-  try {
-    const res: any = await request.post('/system/user/update', payload)
-    ElMessage.success(res?.message || '更新成功')
-    editLoading.value = false
-    await fetchUsers()
-  } catch (e: any) {
-    ElMessage.error(typeof e === 'string' ? e : '更新失败')
+    ElMessage.error(typeof e === 'string' ? e : '加载权限列表失败')
   }
 }
 
 
+// ==================== 筛选 / 分页事件 ====================
 const handleSearch = () => {
   currentPage.value = 1
   fetchUsers()
@@ -137,20 +115,95 @@ const handleCurrentChange = (page: number) => {
   fetchUsers()
 }
 
-// ===== 勾选 =====
-const selectedRows = ref<UserROW[]>([])
-const selectedIds = ref<number[]>([])
 
-// 当前登录用户不允许被勾选（避免误删/误改自己）
-const currentUsername = getUsername()
-const selectable = (row: UserROW) => row.username !== currentUsername
-
+// ==================== 勾选事件 ====================
 const handleSelectionChange = (rows: UserROW[]) => {
   selectedRows.value = rows
   selectedIds.value = rows.map(r => r.id)
 }
 
+
+// ==================== 删除 ====================
+const handleDelete = async (target: UserROW | number[]) => {
+  const ids = Array.isArray(target) ? target : [target.id]
+  if (!ids.length) return
+  try {
+    const res: any = await request.post(`/system/user/delete`, {ids: ids})
+    ElMessage.success(res?.message || '删除成功')
+  } catch (e: any) {
+    ElMessage.error(typeof e === 'string' ? e : '删除用户失败')
+  } finally {
+    await fetchUsers()
+  }
+}
+
+
+// ==================== 用户表单弹窗（编辑 / 新建共用） ====================
+// 打开编辑弹窗
+const handleEdit = (row: UserROW) => {
+  dialogType.value = 'edit'
+  form.id = row.id
+  form.username = row.username
+  form.passwd = ''
+  form.permission_keys = [...row.permission_keys]   // 拷贝，避免直接改动表格行数据
+  dialogVisible.value = true
+}
+
+// 打开新建弹窗
+const handleAdd = () => {
+  dialogType.value = 'add'
+  form.id = 0
+  form.username = ''
+  form.passwd = ''
+  form.permission_keys = []
+  dialogVisible.value = true
+}
+
+// 权限增删（弹窗内操作 form.permission_keys）
+const addPerm = (key: string) => {
+  if (!form.permission_keys.includes(key)) form.permission_keys.push(key)
+}
+
+const removePerm = (key: string) => {
+  form.permission_keys = form.permission_keys.filter(k => k !== key)
+}
+
+// 提交：按 dialogType 分流到 update / add
+const submit = async () => {
+  const isEdit = dialogType.value === 'edit'
+
+  if (!isEdit) {
+    if (!form.username.trim()) {
+      ElMessage.warning('请输入用户名')
+      return
+    }
+    if (!form.passwd) {
+      ElMessage.warning('请输入密码')
+      return
+    }
+  }
+
+  const payload: any = isEdit
+      ? {user_id: form.id, passwd: form.passwd, permission_keys: form.permission_keys}
+      : {username: form.username.trim(), passwd: form.passwd, permission_keys: form.permission_keys}
+
+  const url = isEdit ? '/system/user/update' : '/system/user/add'
+  const successMsg = isEdit ? '更新成功' : '用户添加成功'
+
+  try {
+    const res: any = await request.post(url, payload)
+    ElMessage.success(res?.message || successMsg)
+    dialogVisible.value = false
+    await fetchUsers()
+  } catch (e: any) {
+    ElMessage.error(typeof e === 'string' ? e : (isEdit ? '更新失败' : '添加用户失败'))
+  }
+}
+
+
+// ==================== 初始化 ====================
 onMounted(fetchUsers)
+onMounted(fetchPermissions)
 </script>
 
 
@@ -166,11 +219,15 @@ onMounted(fetchUsers)
             @keyup.enter="handleSearch"
         />
         <el-button type="primary" @click="handleSearch">查询</el-button>
-        <el-button @click="handleReset">重置</el-button>
+        <el-button type="danger" @click="handleReset">重置</el-button>
       </div>
       <div class="toolbar_row">
-        <el-button v-if="hasPerm('system:user:add')" type="primary">新建用户</el-button>
-        <el-button v-if="hasPerm('system:user:delete')" type="danger">批量删除</el-button>
+        <el-button v-if="hasPerm('system:user:add')" type="primary" @click="handleAdd">新建用户</el-button>
+        <el-button v-if="hasPerm('system:user:delete')"
+                   type="danger"
+                   @click="handleDelete(selectedIds)"
+                   :disabled="selectedIds.length === 0">批量删除
+        </el-button>
       </div>
     </div>
 
@@ -226,24 +283,33 @@ onMounted(fetchUsers)
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :total="total"
-          :page-sizes="[10, 20, 50, 100, 500]"
+          :page-sizes="[10, 20, 50]"
           layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
       />
     </div>
   </div>
-  <el-dialog v-model="editLoading" title="编辑用户" width="480px">
+
+  <!-- 用户表单弹窗（编辑 / 新建共用） -->
+  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="480px">
     <el-form label-width="80px">
       <el-form-item label="用户名">
-        <el-input :model-value="editForm.username" disabled/>
+        <el-input
+            v-model="form.username"
+            :disabled="dialogType === 'edit'"
+            :placeholder="dialogType === 'edit' ? '' : '请输入用户名'"/>
       </el-form-item>
-      <el-form-item label="新密码">
-        <el-input v-model="editForm.password" type="password" show-password placeholder="留空则不修改"/>
+      <el-form-item label="密码">
+        <el-input
+            v-model="form.passwd"
+            type="password"
+            show-password
+            :placeholder="dialogType === 'edit' ? '留空则不修改' : '请输入密码'"/>
       </el-form-item>
       <el-form-item label="权限列表">
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:4px">
-          <el-tag v-for="key in editForm.permission" :key="key" size="small" closable
+          <el-tag v-for="key in form.permission_keys" :key="key" size="small" closable
                   @close="removePerm(key)">
             {{ key }}
           </el-tag>
@@ -263,8 +329,8 @@ onMounted(fetchUsers)
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="editLoading = false">取消</el-button>
-      <el-button type="primary" @click="submitEdit">保存</el-button>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="submit">保存</el-button>
     </template>
   </el-dialog>
 </template>
