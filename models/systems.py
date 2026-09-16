@@ -12,7 +12,8 @@ class SystemUser(BaseModel):
 
 class UpdateSystemUser(BaseModel):
     user_id: Optional[int] = Field(default=None, description="用户ID")
-    passwd: str = Field(description="密码")
+    passwd: Optional[str] = Field(default=None, description="密码")
+    permission_keys: Optional[list] = Field(default=[], description="权限键列表")
 
 
 class SystemUserFilter(BaseModel):
@@ -34,3 +35,18 @@ class SystemUserList(BaseModel):
     code: int = Field(default=200, description="状态码")
     total: int = Field(description="用户总数")
     data: list[SystemUserItem] = Field(description="用户列表")
+
+
+class SystemPermission(BaseModel):
+    code: int = Field(default=200, description="状态码")
+    data: list[str] = Field(description="权限键列表")
+
+
+class SystemUserDelete(BaseModel):
+    ids: list[int] = Field(description="用户ID列表")
+
+
+class SystemUserAdd(BaseModel):
+    username: str = Field(description="用户名称")
+    passwd: str = Field(description="密码")
+    permission_keys: list[str] = Field(description="权限键列表")

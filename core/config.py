@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import model_validator
 
 
 class Settings(BaseSettings):
@@ -69,6 +70,20 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # 登录限流配置
+    LOGIN_MAX_FAILS: int = 5        # 连续失败 N 次后锁定
+    LOGIN_LOCKOUT_SECONDS: int = 300  # 锁定秒数
+
+    @model_validator(mode="after")
+    def _check_secret(self) -> "Settings":
+        """生产防护：禁止用弱默认 JWT 密钥启动，防止伪造任意用户 token。"""
+        if self.JWT_SECRET in ("", "CHANGE_ME_TO_A_RANDOM_SECRET"):
+            raise ValueError(
+                "JWT_SECRET 未配置或仍为默认值，请在 .env 中设置 TEST_JWT_SECRET "
+                "(建议 openssl rand -hex 32 生成)"
+            )
+        return self
 
     # 跨域配置
     # CORS_ORIGINS: str = "http://localhost:5173"

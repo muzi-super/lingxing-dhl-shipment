@@ -108,5 +108,32 @@ class DBClient:
             await conn.commit()
             return r.rowcount
 
+    async def transaction(
+            self,
+            statements: List[tuple[str, Optional[Dict[str, Any]]]],
+    ) -> List[int]:
+        """
+        ── 多 SQL 事务执行器：同一连接内顺序执行，全部成功才 commit，任一失败自动 rollback ──
+        :param statements: [(sql, params), (sql, params), ...] 有序列表
+        :return: 每条 SQL 受影响行数列表（顺序与入参一致）
+        :raises: 任一条 SQL 异常时，整个事务回滚并原样抛出
+        """
+        if not statements:
+            return []
+
+        row_counts: List[int] = []
+        async with self.get_conn() as conn:
+            # 显式开启事务（不依赖 autocommit）
+            trans = await conn.begin()
+            try:
+                for sql, params in statements:
+                    r = await conn.execute(text(sql), params or {})
+                    row_counts.append(r.rowcount)
+                await trans.commit()
+            except BaseException:
+                await trans.rollback()
+                raise
+        return row_counts
+
 
 db = DBClient()

@@ -1,4 +1,4 @@
-from fastapi import HTTPException
+from typing import List
 
 from core.logger import get_logger
 from core.db_client import db
@@ -18,6 +18,32 @@ SELECT_USER_SQL = """
 SELECT id, username, passwd
 FROM users
 WHERE id = :id AND is_delete = 0
+"""
+
+SELECT_PERMISSION_SQL = """
+SELECT id, permission_key
+FROM user_permissions
+WHERE granted = :granted 
+AND user_id = :user_id
+"""
+
+UPDATE_PERMISSION_SQL = """
+UPDATE user_permissions
+SET granted = :granted
+WHERE user_id = :user_id
+AND permission_key IN ({permission_keys})
+"""
+
+UPDATE_NOT_PERMISSION_SQL = """
+UPDATE user_permissions
+SET granted = :granted
+WHERE user_id = :user_id
+AND permission_key NOT IN ({permission_keys})
+"""
+
+INSERT_PERMISSION_SQL = """
+INSERT IGNORE INTO user_permissions (user_id, permission_key, granted) VALUES
+(:user_id, :permission_key, :granted)
 """
 
 
@@ -72,7 +98,8 @@ class UserDB:
             "SELECT u.id, u.username,"
             "GROUP_CONCAT(up.permission_key SEPARATOR ',') AS permission_keys,"
             "u.created_at, u.updated_at "
-            "FROM users u LEFT JOIN user_permissions up ON u.id = up.user_id "
+            "FROM users u LEFT JOIN user_permissions up "
+            "ON u.id = up.user_id AND up.granted = 1 "
             "WHERE u.is_delete = 0 "
             f"{where_clause} "
             "GROUP BY u.id, u.username, u.passwd, u.created_at, u.updated_at "
@@ -86,6 +113,97 @@ class UserDB:
         )
 
         return user_list, total
+
+    async def get_permission_list(self, user_id: int = 0, loop: bool = False) -> list:
+        """获取权限列表"""
+        permission_list = await self._db(loop).query(SELECT_PERMISSION_SQL, {"user_id": user_id, "granted": 1})
+
+        return permission_list
+
+    async def update_permission(self, user_id: int, permission_keys: List[str], loop: bool = False) -> int:
+        """
+        全量同步用户权限（单事务）：
+          - permission_keys 里的 → 先 INSERT IGNORE 保行存在，再置 granted=1
+          - 不在 permission_keys 里的 → 置 granted=0（回收）
+          空数组 = 回收该用户全部权限（不再短路 return 0）
+        """
+        statements: List[tuple[str, dict]] = []
+
+        if permission_keys:
+            # 1) 保行存在：多值 INSERT IGNORE
+            val_cols = ", ".join(f"(:user_id, :pk_{i}, 1)" for i in range(len(permission_keys)))
+            insert_sql = (
+                    "INSERT IGNORE INTO user_permissions (user_id, permission_key, granted) VALUES " + val_cols
+            )
+            insert_params = {"user_id": user_id}
+            insert_params.update({f"pk_{i}": pk for i, pk in enumerate(permission_keys)})
+            statements.append((insert_sql, insert_params))
+
+            # 2) 构造 IN 占位符
+            placeholders = ", ".join(f":pk_{i}" for i in range(len(permission_keys)))
+            pk_params = {f"pk_{i}": pk for i, pk in enumerate(permission_keys)}
+
+            # 3) 命中 → granted=1
+            set_sql = UPDATE_PERMISSION_SQL.format(permission_keys=placeholders)
+            statements.append((set_sql, {"user_id": user_id, "granted": 1, **pk_params}))
+
+            # 4) 未命中 → granted=0（回收）
+            unset_sql = UPDATE_NOT_PERMISSION_SQL.format(permission_keys=placeholders)
+            statements.append((unset_sql, {"user_id": user_id, "granted": 0, **pk_params}))
+        else:
+            # 空数组：回收该用户全部权限
+            statements.append((
+                "UPDATE user_permissions SET granted = 0 WHERE user_id = :user_id",
+                {"user_id": user_id},
+            ))
+
+        row_counts = await self._db(loop).transaction(statements)
+        logger.info(f"更新权限: user_id={user_id}, keys={permission_keys}, 各步影响行数: {row_counts}")
+
+        return len(permission_keys)
+
+    async def delete_user(self, ids: List[int], loop: bool = False) -> int:
+        """
+        软删用户 + 清理其权限行（单事务）。
+        :param loop:
+        :param ids: 用户 id 列表
+        :return: users 表受影响行数
+        """
+        if not ids:
+            return 0
+
+        # 构造 IN (:id_0, :id_1, ...) 命名占位符与参数字典
+        placeholders = ", ".join(f":id_{i}" for i in range(len(ids)))
+        id_params = {f"id_{i}": int(uid) for i, uid in enumerate(ids)}
+
+        statements = [
+            # 1) users 软删除（表里有 is_delete 字段）
+            (f"UPDATE users SET is_delete = 1 WHERE is_delete = 0 AND id IN ({placeholders})", id_params),
+            # 2) user_permissions 表没有 is_delete 字段，直接物理删除对应行
+            (f"DELETE FROM user_permissions WHERE user_id IN ({placeholders})", id_params),
+        ]
+
+        row_counts = await self._db(loop).transaction(statements)
+        logger.info(f"删除用户: ids={ids}, users影响行数={row_counts[0]}, 权限影响行数={row_counts[1]}")
+
+        return row_counts[0]
+
+    async def add_user_info(self, username: str, passwd: str, permission_keys: List[str], loop: bool = False):
+        """添加用户信息"""
+        add_count = await self._db(loop).execute(
+            "INSERT IGNORE INTO users (username, passwd) VALUES (:username, :passwd)",
+            {"username": username, "passwd": passwd},
+        )
+        logger.info(f"添加用户: username={username}, 影响行数: {add_count}")
+
+        if add_count > 0:
+            user_id = await self._db(loop).query_one("SELECT id FROM users WHERE username = :username",
+                                                     {"username": username})
+
+            logger.info(f"添加用户权限: user_id={user_id}, keys={permission_keys}, 影响行数: {add_count}")
+            await self.update_permission(user_id["id"], permission_keys, loop)
+
+        return add_count
 
 
 user_db = UserDB()

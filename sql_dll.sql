@@ -118,10 +118,29 @@ CREATE TABLE `user_permissions` (
   `user_id` bigint unsigned NOT NULL COMMENT '逻辑关联 users.id',
   `permission_key` varchar(40) NOT NULL COMMENT '权限标识',
   `granted` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1=有权 0=无',
+  `remark` varchar(256) NOT NULL COMMENT '备注',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_perm` (`user_id`,`permission_key`)
-) ENGINE=InnoDB AUTO_INCREMENT=27 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户权限表';
+) ENGINE=InnoDB AUTO_INCREMENT=208 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户权限表';
+
+-- 基础权限数据
+INSERT INTO user_permissions (user_id,permission_key,`granted`,remark,created_at) VALUES
+	 (0,'label:download',1,'批量下载/下载发货单','2026-09-14 09:19:38'),
+	 (0,'order:view',1,'订单列表','2026-09-14 09:19:38'),
+	 (0,'qr:download',1,'批量下载/下载退货单','2026-09-14 09:19:38'),
+	 (0,'return:batch',1,'批量创建退货单','2026-09-14 09:19:38'),
+	 (0,'return:create',1,'创建退货单','2026-09-14 09:19:38'),
+	 (0,'settings:profile:view',1,'个人中心/修改密码界面','2026-09-16 11:13:40'),
+	 (0,'ship:batch',1,'批量创建发货单','2026-09-14 09:19:38'),
+	 (0,'ship:create',1,'创建发货单','2026-09-14 09:19:38'),
+	 (0,'system:admin',1,'用户列表API/用户修改密码/修改权限/删除用户','2026-09-14 09:19:38'),
+	 (0,'system:setting',1,'设置','2026-09-14 09:19:38'),
+	 (0,'system:user:add',1,'用户列表添加按钮','2026-09-15 14:27:46'),
+	 (0,'system:user:delete',1,'用户列表删除按钮','2026-09-15 14:27:46'),
+	 (0,'system:user:update',1,'用户列表更新按钮','2026-09-15 14:27:46'),
+	 (0,'system:user:view',1,'用户列表','2026-09-14 09:19:38');
+
 
 -- shipment_service.users 定义
 

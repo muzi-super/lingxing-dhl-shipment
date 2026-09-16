@@ -30,7 +30,7 @@ async def create_return_shipment(order_id: Annotated[str, Path(description="订�
              response_model=ReturnLabelsBatch)
 async def create_return_shipments(order_ids: Annotated[ReturnBatchUpdate, Body(description="订单数据库ID列表")],
                                   claims: Annotated[Dict[str, Any],
-                                  Depends(require_perm("return:create"))]):
+                                  Depends(require_perm("return:batch"))]):
     logger.info(f"创建退货单: operator={claims['sub']}, 订单数={len(order_ids.order_ids)}")
     return await update_dhl_return_batch(order_ids.order_ids, claims['sub'])
 
