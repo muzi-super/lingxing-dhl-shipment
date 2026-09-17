@@ -3,6 +3,7 @@ import NotFound from '@/views/error/404.vue'
 import Login from '@/views/login/Login.vue'
 import {isLoggedIn} from '@/utils/token'
 import {loadMenus, clearMenus} from '@/utils/menu'
+import {ElMessage} from "element-plus";
 
 // 屏蔽 vue-router 在「动态 addRoute 场景」下的无害警告：
 // 守卫 await setupRoutes() 完成前会初次匹配一次，路由表里没业务路由就 warn；
@@ -97,9 +98,9 @@ router.beforeEach(async (to) => {
         } catch (e: any) {
             // 菜单加载失败（典型：401 token 过期；网络异常）
             // 不兜底就会白屏：路由没注册、当前导航失败
-            console.error('[router] setupRoutes failed:', e)
             // 清掉失效 token，避免死循环
             localStorage.removeItem('access_token')
+            ElMessage.error(typeof e === 'string' ? e : '登录失效，请重新登录')
             return {path: '/login', query: {redirect: to.fullPath}}
         }
         // 关键：当前这次导航是在 addRoute 之前判定的"未匹配"流程，
