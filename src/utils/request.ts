@@ -1,4 +1,5 @@
 import axios from 'axios'
+import {ElMessage} from 'element-plus'
 import {clearTokens, getAccessToken, getRefreshToken, setTokens} from '@/utils/token'
 
 const request = axios.create({
@@ -27,7 +28,15 @@ const doRefresh = async (): Promise<string> => {
 }
 
 // 换签也失败：清空令牌踢回登录页（hash 路由），并记住原目标地址
+// ★ 这里是全项目唯一确定「验签彻底失败」的点，统一在此弹一次登录失效提示
+let loginExpiredNotified = false
 const gotoLogin = () => {
+    if (!loginExpiredNotified) {
+        loginExpiredNotified = true
+        ElMessage.error('登录失效，请重新登录')
+        // 3 秒后复位，允许下次失效再次提示（避免同一次踢回期间重复弹）
+        setTimeout(() => (loginExpiredNotified = false), 3000)
+    }
     clearTokens()
     const current = window.location.hash.slice(1) || '/'
     window.location.hash = `#/login?redirect=${encodeURIComponent(current)}`
