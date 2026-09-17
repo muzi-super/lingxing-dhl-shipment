@@ -72,7 +72,7 @@ async def get_orders(request_body: dict) -> tuple[list, int]:
 
 
 async def sync_orders():
-    # —— 查最近 30 天订单：从 30 天前的 00:00:00 到当前时刻 ——
+    # —— 查最近 30 天订单：从 30 天前的 00:00:00 到当前23:59:59 ——
     today_end = datetime.now().replace(hour=23, minute=59, second=59, microsecond=0)
     range_start = (today_end - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
     start_sec = int(range_start.timestamp())  # 开始时间：30 天前 00:00:00
