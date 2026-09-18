@@ -94,7 +94,7 @@ class LxSDK:
         t = token_store.get("lx")
         return t["access_token"] if t else None
 
-    @property
+    @property  # sdk.access_token，只读属性，调用方就不能 sdk.access_token = "xxx" 随便改，调用的时候等价于调用 sdk.access_token() 但写法更干净
     def refresh_token(self):
         t = token_store.get("lx")
         return t["refresh_token"] if t else None
