@@ -43,10 +43,10 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"  # 日志级别
     LOG_DIR: str = "logs"  # 日志目录
     LOG_FILE: str = "app.log"  # 日志文件
-    LOG_WHEN: str = "D"  # 日志保存时间
+    LOG_WHEN: str = "MIDNIGHT"  # 日志保存时间
     LOG_BACKUP_COUNT: int = 7  # 日志保存数量
     LOG_ENCODING: str = "utf-8"
-    LOG_FORMAT: str = "%(asctime)s.%(msecs)03d | %(levelname)-5s | PID:%(process)d TID:%(thread)d[%(threadName)s] | %(name)s:%(lineno)d | %(message)s"
+    LOG_FORMAT: str = "%(asctime)s.%(msecs)03d | %(levelname)-8s | PID:%(process)d TID:%(thread)d[%(name)s:%(lineno)d] | %(message)s"
     LOG_DATE_FORMAT: str = "%Y-%m-%d %H:%M:%S"
 
     # 订单同步间隔
@@ -77,7 +77,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_secret(self) -> "Settings":
-        """生产防护：禁止用弱默认 JWT 密钥启动，防止伪造任意用户 token。"""
+        """
+        生产防护：禁止用弱默认 JWT 密钥启动，防止伪造任意用户 token。
+        model_validator 是 Pydantic 在「校验模型」时自动调用的钩子
+            mode="after"：意思是所有字段都各自校验通过之后，再跑这个整体校验。此时 self.JWT_SECRET 已经可用
+            mode="before"：字段还没解析，拿到的是原始输入字典
+        """
         if self.JWT_SECRET in ("", "CHANGE_ME_TO_A_RANDOM_SECRET"):
             raise ValueError(
                 "JWT_SECRET 未配置或仍为默认值，请在 .env 中设置 TEST_JWT_SECRET "
