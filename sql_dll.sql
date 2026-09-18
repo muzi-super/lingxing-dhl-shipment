@@ -21,7 +21,7 @@ CREATE TABLE `return_labels` (
   PRIMARY KEY (`id`),
   KEY `idx_return_order` (`order_id`),
   KEY `idx_tracking` (`tracking_no`)
-) ENGINE=InnoDB AUTO_INCREMENT=67 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退货快递面单子表(含退货二维码)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退货快递面单子表(含退货二维码)';
 
 -- shipment_service.ship_orders 定义
 
@@ -62,13 +62,15 @@ CREATE TABLE `ship_orders` (
   `pkg_weight_value` decimal(10,3) DEFAULT NULL COMMENT '重量值 g',
   `raw_json` json DEFAULT NULL COMMENT '订单原始报文(领星返回,应用层写入)',
   `error_message` text COMMENT '退货处理失败时的报错信息, 供前端展示(S04 重试中/S09 终态时显示)',
-  `created_by` varchar(64) DEFAULT NULL COMMENT '创建用户',
+  `created_by` varchar(64) DEFAULT NULL COMMENT '更新用户',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_by` varchar(64) DEFAULT NULL COMMENT '更新用户',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_order_no` (`order_no`)
-) ENGINE=InnoDB AUTO_INCREMENT=27337 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='订单主表(集中卖家/买家/包裹信息，子表零冗余)';
+  UNIQUE KEY `uk_order_no` (`order_no`),
+  KEY `idx_platform_order_id` (`platform_order_id`),
+  KEY `idx_status_created` (`order_status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='订单主表(集中卖家/买家/包裹信息，子表零冗余)';
 
 -- shipment_service.shipment_labels 定义
 
@@ -109,7 +111,21 @@ CREATE TABLE `sys_menus` (
   `hidden` tinyint(1) NOT NULL DEFAULT '0' COMMENT '1=侧边栏隐藏',
   PRIMARY KEY (`id`),
   KEY `idx_parent` (`parent_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='菜单树(后端下发，前端动态路由+排序)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='菜单树(后端下发，前端动态路由+排序)';
+
+-- 基础菜单数据
+INSERT INTO sys_menus (parent_id,name,`path`,component,redirect,permission_key,meta_title,meta_icon,sort,hidden) VALUES
+	 (0,'Shipment','/shipment',NULL,'/shipment/orders',NULL,'订单管理','Message',10,0),
+	 (0,'System','/system','',NULL,'system:admin','系统管理','Tools',90,0),
+	 (0,'Settings','/settings','',NULL,'system:setting','设置','Setting',95,0),
+	 (0,'Test','/test_api','',NULL,NULL,'测试无子集','Message',15,1),
+	 (1,'OrderList','orders','order_page/OrderList',NULL,'order:view','订单列表','Document',10,0),
+	 (1,'LabelPrint','labels','labels_print/LabelsPrint',NULL,'label:download','面单打印','Printer',20,0),
+	 (0,'UserManage','/user',NULL,NULL,NULL,'用户管理','User',80,0),
+	 (7,'UserList','list','system/user/UserList',NULL,'system:user:view','用户列表','List',10,0),
+	 (7,'UserManages','name',NULL,NULL,NULL,'用户名称','User',20,1),
+	 (0,'Profile','/profile','settings/Profile',NULL,'settings:profile:view','个人中心','UserFilled',99,1);
+
 
 -- shipment_service.user_permissions 定义
 
@@ -122,7 +138,7 @@ CREATE TABLE `user_permissions` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_perm` (`user_id`,`permission_key`)
-) ENGINE=InnoDB AUTO_INCREMENT=208 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户权限表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户权限表';
 
 -- 基础权限数据
 INSERT INTO user_permissions (user_id,permission_key,`granted`,remark,created_at) VALUES
@@ -153,4 +169,4 @@ CREATE TABLE `users` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户表(软删除)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户表(软删除)';
