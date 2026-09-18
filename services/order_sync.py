@@ -1,13 +1,43 @@
 import json
+from decimal import Decimal, InvalidOperation
 
 from clients.lx_db import lx_db
 from SDK.lx_sdk import lx_sdk
 from core.logger import get_logger
 from core.rate_limit import rate_limit_wait
-from core.worker_loop import worker_loop
 from datetime import datetime, timedelta
 
 logger = get_logger(__name__)
+
+# 需要做「变化检测」的字段：收货地址 + 包裹重量/尺寸（运营可能在领星编辑、会变）
+CHANGABLE_FIELDS = [
+    "receiver_name", "receiver_mobile", "receiver_email",
+    "receiver_country_code", "receiver_city", "receiver_state_or_region",
+    "receiver_address_line1", "receiver_address_line2", "receiver_address_line3",
+    "receiver_district", "postal_code", "doorplate_no",
+    "company_name", "address_type",
+    "pkg_dim_height", "pkg_dim_length", "pkg_dim_width", "pkg_weight_value",
+]
+
+# 数字字段：需转 Decimal 再比，避免 "125" vs Decimal("125.000") 误判为变化
+NUMERIC_FIELDS = {"pkg_dim_height", "pkg_dim_length", "pkg_dim_width", "pkg_weight_value"}
+
+
+def _norm(field: str, value):
+    """类型归一化：数字转 Decimal，文本 strip，None 保持 None。"""
+    if value is None:
+        return None
+    if field in NUMERIC_FIELDS:
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return str(value).strip()
+    return str(value).strip()
+
+
+def _changed(old: dict, new: dict) -> bool:
+    """任一可比对字段发生变化则返回 True。"""
+    return any(_norm(f, old.get(f)) != _norm(f, new.get(f)) for f in CHANGABLE_FIELDS)
 
 
 @rate_limit_wait(5, 5, "lx_orders")
@@ -71,6 +101,20 @@ async def get_orders(request_body: dict) -> tuple[list, int]:
     return insert_orders, int(lx_res["data"]["total"])
 
 
+def split_order(existing_map: dict, lx_orders: list) -> tuple[list[dict], list[dict]]:
+    """按「库里是否有 + 地址/物流是否变化」分流：库没有→插入；有且变→更新；有但没变→丢弃。"""
+    update_orders: list[dict] = []
+    insert_orders: list[dict] = []
+    for order in lx_orders:
+        old = existing_map.get(order["order_no"])
+        if old is None:
+            insert_orders.append(order)
+        elif _changed(old, order):
+            update_orders.append(order)
+    logger.info(f"待更新订单 {len(update_orders)} 单，待插入订单 {len(insert_orders)} 单")
+    return update_orders, insert_orders
+
+
 async def sync_orders():
     # —— 查最近 30 天订单：从 30 天前的 00:00:00 到当前23:59:59 ——
     today_end = datetime.now().replace(hour=23, minute=59, second=59, microsecond=0)
@@ -79,6 +123,12 @@ async def sync_orders():
     end_sec = int(today_end.timestamp())  # 结束时间：今天 23:59:59（允许未来）
     offset = 0
     batch_size = 100
+
+    sql_rows = await lx_db.get_sql_order(range_start.strftime("%Y-%m-%d %H:%M:%S"),
+                                         today_end.strftime("%Y-%m-%d %H:%M:%S"), loop=True)
+    # order_no -> 库里该行的旧值字典（含地址/物流字段，供差异检测比对）
+    existing_map = {row["order_no"]: row for row in sql_rows}
+
     while True:
         request_body = {
             "offset": offset,
@@ -90,7 +140,9 @@ async def sync_orders():
             "end_time": end_sec
         }
 
-        insert_orders, total = await get_orders(request_body)
+        lx_orders, total = await get_orders(request_body)
+
+        update_orders, insert_orders = split_order(existing_map, lx_orders)
 
         if insert_orders:
             # 单次批量插入数量，根据实际情况调整
@@ -109,6 +161,11 @@ async def sync_orders():
 
                 logger.info(
                     f"批次插入订单 {i // insert_batch_size + 1}/{batch_count}，本批 {len(batch)} 行，影响行数 {inserted}")
+
+        if update_orders:
+            logger.info(f"共 {len(update_orders)} 行数据，开始更新")
+            for update_order in update_orders:
+                await lx_db.update_order_info(update_order, loop=True)
 
         offset += batch_size
 

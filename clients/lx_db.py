@@ -122,6 +122,47 @@ INSERT IGNORE INTO ship_orders (
 	:raw_json)
     """
 
+UPDATE_ORDER_INFO = """
+UPDATE
+    ship_orders
+SET
+    store_id = :store_id,
+    store_name = :store_name,
+    platform = :platform,
+    platform_order_id = :platform_order_id,
+    ship_date = :ship_date,
+    seller_name = :seller_name,
+    seller_street = :seller_street,
+    seller_house = :seller_house,
+    seller_postal = :seller_postal,
+    seller_city = :seller_city,
+    seller_country = :seller_country,
+    seller_contact = :seller_contact,
+    seller_email = :seller_email,
+    receiver_name = :receiver_name,
+    receiver_mobile = :receiver_mobile,
+    receiver_email = :receiver_email,
+    receiver_country_code = :receiver_country_code,
+    receiver_city = :receiver_city,
+    receiver_state_or_region = :receiver_state_or_region,
+    receiver_address_line1 = :receiver_address_line1,
+    receiver_address_line2 = :receiver_address_line2,
+    receiver_address_line3 = :receiver_address_line3,
+    receiver_district = :receiver_district,
+    postal_code = :postal_code,
+    doorplate_no = :doorplate_no,
+    company_name = :company_name,
+    address_type = :address_type,
+    pkg_dim_height = :pkg_dim_height,
+    pkg_dim_length = :pkg_dim_length,
+    pkg_dim_width = :pkg_dim_width,
+    pkg_weight_value = :pkg_weight_value,
+    created_by = :created_by,
+    raw_json = :raw_json
+WHERE
+    order_no = :order_no
+"""
+
 
 class LxDB:
     def __init__(self):
@@ -227,6 +268,28 @@ class LxDB:
         order_list = await target.query(sql, params)
 
         return order_total, order_list
+
+    async def get_sql_order(self, start_time: str, end_time: str, loop: bool = False) -> List[dict]:
+        """查库里 S01 订单的 order_no + 用于差异比对的地址/物流字段。"""
+
+        select_order_no = f"""
+            SELECT order_no,
+                   receiver_name, receiver_mobile, receiver_email,
+                   receiver_country_code, receiver_city, receiver_state_or_region,
+                   receiver_address_line1, receiver_address_line2, receiver_address_line3,
+                   receiver_district, postal_code, doorplate_no, company_name, address_type,
+                   pkg_dim_height, pkg_dim_length, pkg_dim_width, pkg_weight_value
+            FROM ship_orders
+            WHERE order_status = 'S01' AND created_at BETWEEN '{start_time}' AND '{end_time}'
+        """
+
+        order_no_list = await self._db(loop).query(select_order_no)
+
+        return order_no_list
+
+    async def update_order_info(self, order_info: dict, loop: bool = False):
+
+        await self._db(loop).execute(UPDATE_ORDER_INFO, order_info)
 
 
 lx_db = LxDB()
