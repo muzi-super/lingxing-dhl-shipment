@@ -24,9 +24,6 @@ from routers.auth import router as auth_router
 from routers.systems import router as system_router
 from routers.system_user import router as system_router_user
 
-# 测试
-# from test_api.test01 import router as test_router
-
 logger = get_logger(__name__)
 logger.info("Starting up...")
 
@@ -78,14 +75,11 @@ app = FastAPI(
     # openapi_url=None,
 )
 
-# app.include_router(test_router, prefix=settings.API_PREFIX, tags=["test"])
-
 app.include_router(order_router, prefix=settings.API_PREFIX, tags=["orders"])
 app.include_router(return_router, prefix=settings.API_PREFIX, tags=["returns_labels"])
 app.include_router(auth_router, prefix=settings.API_PREFIX, tags=["auth"])
 app.include_router(system_router, prefix=settings.API_PREFIX, tags=["systems"])
 app.include_router(system_router_user, prefix=settings.API_PREFIX, tags=["systems"])
-
 
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
