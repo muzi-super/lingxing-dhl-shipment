@@ -11,6 +11,10 @@ from fastapi import HTTPException
 logger = get_logger(__name__)
 
 
+class ReceiverNotConfiguredError(Exception):
+    """store_name → receiver_id 映射缺失（业务数据错误，非 HTTP 语义）。"""
+
+
 async def _build_return_body(order_info: dict) -> tuple[str, dict]:
     """
     根据数据库订单数据构造 DHL 退货请求体。
@@ -22,8 +26,8 @@ async def _build_return_body(order_info: dict) -> tuple[str, dict]:
     if not receiver_id:
         error_message = (f"订单ID: {order_info['id']} 的国家 {order_info['receiver_country_code']} "
                          f"不存在, 请联系管理员修改 dhl_base_id")
-        logger.error(error_message)
-        raise HTTPException(status_code=422, detail=error_message)
+        # logger.error(error_message)
+        raise ReceiverNotConfiguredError(error_message)
 
     body = {
         "receiverId": receiver_id,
@@ -72,7 +76,7 @@ async def create_dhl_return_batch():
                 logger.info(f"DHL退货订单已存在, 跳过重复创建, 订单ID: {oid}")
                 continue
 
-            # 构造退货请求体（receiver 无效时抛 422，走 except 分支置 S09）
+            # 构造退货请求体（receiver 无效时抛 ReceiverNotConfiguredError，走 except 分支置 S09）
             receiver_id, body = await _build_return_body(order_info)
 
             # 置 S04（退货处理中）
