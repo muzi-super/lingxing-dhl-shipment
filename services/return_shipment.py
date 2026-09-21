@@ -54,7 +54,12 @@ async def create_dhl_return_batch():
     """
     logger.info("DHL退货订单批量创建开始")
     order_infos = await dhl_db.get_return_order_info(status="S04", loop=True)
+
     results = {"code": 200, "total": len(order_infos), "success": 0, "failed": 0, "errors": []}
+
+    if not order_infos:
+        logger.info("DHL退货订单批量创建完成, 无待处理订单")
+        return results
 
     for order_info in order_infos:
         oid = order_info["id"]
